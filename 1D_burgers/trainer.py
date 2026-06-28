@@ -8,44 +8,43 @@ import numpy as np
 from torch.utils.data import TensorDataset, DataLoader
 from utils import save_checkpoints
 from FNN_model import FullyNN
-import argparse
+
 
 os.environ["KMP_DUPLICATE_LIB_OK"]="TRUE"
 
 
 class FNNROM():
-    def __init__(self, dx=100/256,dt=0.05, domain = (0,100),T=25,mu1_train=[5.15],mu2_train = [0.0285], test_params=np.array([(4.33, 0.018)]), r=10,R=100):
-        self.device = 'cuda'
-        self.dx = dx
+    def __init__(self,dt=0.05,Nx=256, domain = (0,100),T=25,train_params=np.array([(4.25,0.015)]),
+                 test_params=np.array([(4.33, 0.018)]), r=10,R=100,retrain=True):
+
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.Nx = Nx
         self.dt = dt
         self.domain = domain
         self.T= T
-
-        self.mu1_train = mu1_train
-        self.mu2_train = mu2_train
 
         self.r = r
         self.R = R
 
         # grid setup
         self.lx = domain[1]-domain[0]
-        self.Nx = math.ceil(self.lx/dx)
+        self.dx = self.lx/self.Nx
         self.Nt = math.ceil(T/dt)
 
         self.t_range = np.linspace(0, T, self.Nt + 1)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        self.retrain = retrain
 
         self.a_train1 = []
         self.a_train2 = []
 
-        for mu1 in mu1_train:
-            for mu2 in mu2_train:
-                a_save = np.load(f'datas/ROM/Burgers_ROM_all_r{self.R}_mu1{mu1}_mu2{mu2}_Nx{self.Nx}_dt{self.dt}.npz')['a_all']
-                a_save_combine = self.combine(a_save[:self.r,:],self.t_range,mu1,mu2)
-                a_save2 = torch.from_numpy(a_save[self.r:,:].T).float().to(self.device).to(torch.float64)
+        for (mu1,mu2) in train_params:
+            a_save = np.load(f'datas/ROM/Burgers_ROM_all_r{self.R}_mu1{mu1}_mu2{mu2}_Nx{self.Nx}_dt{self.dt}.npz')['a_all']
+            a_save_combine = self.combine(a_save[:self.r,:],self.t_range,mu1,mu2)
+            a_save2 = torch.from_numpy(a_save[self.r:,:].T).float().to(self.device).to(torch.float64)
 
-                self.a_train1.append(a_save_combine)
-                self.a_train2.append(a_save2)
+            self.a_train1.append(a_save_combine)
+            self.a_train2.append(a_save2)
 
         self.a_train1 = torch.vstack(self.a_train1)
         self.a_train2 = torch.vstack(self.a_train2)
@@ -74,8 +73,10 @@ class FNNROM():
         self.dataloader = DataLoader(Dataset, batch_size=1000,shuffle=True,num_workers=0, pin_memory=False)
 
         #####Pretrained checkpoints are provided.
-        ##### Newly trained models are saved with the _retrain suffix to avoid overwriting the pretrained checkpoints included in the repository.
-        self.model_name = f'FNN_burgers_r{self.r}_R{self.R}_retrain'
+        ##### Newly trained models are saved with the retrain suffix to avoid overwriting the pretrained checkpoints included in the repository.
+
+        suffix = "_retrain" if self.retrain else ""
+        self.model_name = f"FNN_burgers_r{r}_R{R}{suffix}"
 
     def combine(self,a,t,mu1,mu2):
         mu1 = torch.as_tensor(mu1, dtype=torch.float64, device=self.device)
@@ -134,7 +135,7 @@ class FNNROM():
                 Valid_Loss = torch.mean((a_pre - self.a_test2) ** 2)
                 valid_loss = Valid_Loss.item()
 
-                print(f"Epoch {epoch + 1:4d}  loss={loss.item():.4e}  lr={lr:.2e}  test loss={valid_loss:.4e}")
+                print(f"Epoch {epoch + 1:4d}  train loss={loss.item():.4e}  lr={lr:.2e}  test loss={valid_loss:.4e}")
                 is_best = valid_loss < best_loss
                 state = {
                     'epoch': epoch,
@@ -145,35 +146,3 @@ class FNNROM():
                 if is_best:
                     best_loss = valid_loss
 
-
-
-if __name__ == "__main__":
-
-    parser = argparse.ArgumentParser()
-
-    parser.add_argument("--r", type=int, default=10)
-    parser.add_argument("--R", type=int, default=100)
-
-    args = parser.parse_args()
-
-    r = args.r
-    R = args.R
-
-    dx =100/256
-    dt = 0.05
-    T=25
-
-    mu1_train = np.round(np.linspace(4.25, 5.5, 9), 3)
-    mu2_train = np.round(np.linspace(0.015, 0.03, 7), 4)
-
-    test_params = np.array([
-        (4.312, 0.0165),
-        (4.587, 0.0198),
-        (4.846, 0.0227),
-        (5.073, 0.0254),
-        (5.281, 0.0276),
-        (5.447, 0.0292),
-    ])
-
-    solver = FNNROM(dx=dx,dt=dt, mu1_train =mu1_train, mu2_train =mu2_train, test_params = test_params,r=r,R=R)
-    solver.trainer()

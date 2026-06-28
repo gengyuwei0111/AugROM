@@ -43,7 +43,6 @@ class BurgersROM:
             total_energy = np.sum(energy)
             cum_energy = np.cumsum(energy) / total_energy  # cumulative energy ratio
 
-            print("Total energy:", total_energy)
             print("Cumulative energy capture for first few modes:")
             for r_show in [10, 20, 30, 40, 50,60,70,80,90]:
                 if r_show <= len(S):
@@ -142,76 +141,3 @@ class BurgersROM:
         ax.grid(True)
         ax.legend(fontsize=18)
         plt.show()
-
-#
-if __name__ == "__main__":
-    save_dir = Path("datas/ROM")
-    save_dir.mkdir(parents=True, exist_ok=True)
-
-    mu1_train = np.round(np.linspace(4.25, 5.5, 9), 3)
-    mu2_train = np.round(np.linspace(0.015, 0.03, 7), 4)
-    train_params = np.array([
-        (mu1, mu2)
-        for mu1 in mu1_train
-        for mu2 in mu2_train
-    ])
-
-
-    T=25
-    Nx=256
-    dt=0.05
-    Nt =int(T/dt)
-    #
-
-    ######1.Uncomment the POD - basis block in BurgersROM.py to compute and save R = 200 basis.
-    ######2.Comment it back, then run ROM prediction block.
-    # r=200
-    # snap_all = []
-    #
-    # for i, (mu1, mu2) in enumerate(train_params):
-    #     snaps = np.load(f'datas/FOM/Burgers_FOM_dt{dt}_Nx{Nx}_T{T}_mu1{mu1}_mu2_{mu2}.npz')['w_all']
-    #     snap_all.append(snaps)
-    # snap_all = np.hstack(snap_all)
-    # solver = BurgersROM(snap = snap_all,r=r,Nx=Nx, L=100.0, dt=dt, T=T)
-    # np.savez(
-    #     save_dir / f'Burgers_ROM_R{r}_basis.npz',
-    #     basis=solver.phi,
-    #     eigenvalue=solver.singular_values,
-    #     cum_energy=solver.cum_energy,
-    # )
-
-
-
-    #######load the 200 POD basis and solve rom for different reduced basis
-    basis = np.load(f'datas/ROM/Burgers_ROM_R200_basis.npz')['basis']
-    ######save the rom solution on the test set
-    test_params = np.array([
-        (4.312, 0.0165),
-        (4.587, 0.0198),
-        (4.846, 0.0227),
-        (5.073, 0.0254),
-        (5.281, 0.0276),
-        (5.447, 0.0292),
-    ])
-
-    #####save the rom solution on the train set
-    # test_params = train_params
-
-    r=100
-
-    for i, (mu1, mu2) in enumerate(test_params):
-        fom = np.load(f'datas/FOM/Burgers_FOM_dt{dt}_Nx{Nx}_T{T}_mu1{mu1}_mu2_{mu2}.npz')['w_all']
-        solver = BurgersROM(snap=None,basis = basis, r=r, Nx=Nx, L=100.0, dt=dt, T=T)
-
-        _, _, a_all, s_all = solver.solve(mu1, mu2)
-        rel_error =np.linalg.norm(s_all - fom, axis=0) / np.linalg.norm(fom, axis=0)
-        rel_error_all =np.linalg.norm(s_all - fom) / np.linalg.norm(fom)
-        print(f'rel_error with mu1{mu1} mu2{mu2} is {rel_error_all}')
-        # x = np.linspace(0, 25, len(rel_error))
-        # plt.plot(x, rel_error)
-        # plt.title("Simple Line Plot")
-        # plt.xlabel("X-axis")
-        # plt.ylabel("Y-axis")
-        # plt.show()
-
-        np.savez(save_dir/f'Burgers_ROM_all_r{r}_mu1{mu1}_mu2{mu2}_Nx{Nx}_dt{dt}.npz',s_all=s_all, a_all=a_all, rel_error = rel_error,rel_error_all = rel_error_all)

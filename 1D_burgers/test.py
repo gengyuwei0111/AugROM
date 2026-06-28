@@ -9,7 +9,7 @@ os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
 ######## Test the AugROM with the trained FNN closure model
 class FNNROMTester():
-    def __init__(self, dt=0.05,Nx=256, domain=(0, 100), T=25,  mu1_test=5.15, mu2_test=0.0285, r=20, R=50):
+    def __init__(self, dt=0.05,Nx=256, domain=(0, 100), T=25,  mu1_test=5.15, mu2_test=0.0285, r=20, R=50,retrain = True):
 
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.dt = dt
@@ -37,23 +37,45 @@ class FNNROMTester():
         self.FNN = FullyNN(d_in=self.r + 3, d_out=self.R - self.r, hidden=(256,256), pdrop=0.0)
 
         print(self.FNN)
+        self.retrain = retrain
 
         ######The test script loads the provided pretrained checkpoint by default.
-        ######If you retrain the model, change model_name to FNN_burgers_r{r}_R{R}_retrain.
+        ######If you retrain the model, change model_name to FNN_burgers_r{r}_R{R}retrain.
         self.FNN = self.FNN.to(self.device).to(torch.float64)
 
-
-        self.model_name = f'FNN_burgers_r{self.r}_R{self.R}'
+        suffix = "_retrain" if self.retrain else ""
+        self.model_name = f"FNN_burgers_r{r}_R{R}{suffix}"
 
     def combine(self, a, t, mu1, mu2):
-        mu1 = torch.as_tensor(mu1, dtype=torch.float64, device=self.device).unsqueeze(dim=0)
-        mu2 = torch.as_tensor(mu2, dtype=torch.float64, device=self.device).unsqueeze(dim=0)
-        t = torch.as_tensor(t, dtype=torch.float64, device=self.device).unsqueeze(dim=0)
-        a = torch.from_numpy(a).float().to(self.device).to(torch.float64)
 
-        a_train = torch.cat((a, t,mu1, mu2)).unsqueeze(dim=0)
+        a = torch.as_tensor(a, dtype=torch.float64, device=self.device)
+        t = torch.as_tensor(t, dtype=torch.float64, device=self.device)
+        mu1 = torch.as_tensor(mu1, dtype=torch.float64, device=self.device)
+        mu2 = torch.as_tensor(mu2, dtype=torch.float64, device=self.device)
 
-        return a_train
+        if a.ndim == 2:
+            # a: (r, Nt+1)
+            n = a.shape[1]
+
+            t = t.reshape(n, 1)
+            mu1 = mu1.expand(n).reshape(n, 1)
+            mu2 = mu2.expand(n).reshape(n, 1)
+
+            return torch.cat((a.T, t, mu1, mu2), dim=1)
+
+        elif a.ndim == 1:
+            # a: (r,)
+            return torch.cat(
+                (
+                    a,
+                    t.unsqueeze(0),
+                    mu1.unsqueeze(0),
+                    mu2.unsqueeze(0),
+                )
+            ).unsqueeze(0)
+
+        else:
+            raise ValueError(f"Unexpected shape: {a.shape}")
 
     @staticmethod
     def flux(u):
@@ -121,53 +143,31 @@ class FNNROMTester():
 
         fom = np.load(f'datas/FOM/Burgers_FOM_dt{self.dt}_Nx{self.Nx}_T{self.T}_mu1{self.mu1_test}_mu2_{self.mu2_test}.npz')['w_all']
 
-        #
-        a_all_r = np.load(f'datas/ROM/Burgers_ROM_all_r{self.r}_mu1{self.mu1_test}_mu2{self.mu2_test}_Nx{self.Nx}_dt{self.dt}.npz')['a_all']
-        a_all_R = np.load(f'datas/ROM/Burgers_ROM_all_r{self.R}_mu1{self.mu1_test}_mu2{self.mu2_test}_Nx{self.Nx}_dt{self.dt}.npz')['a_all']
+        rel_error = np.linalg.norm(s_all_correction - fom, axis=0) / np.linalg.norm(fom, axis=0)
+        rel_error_all = np.linalg.norm(s_all_correction - fom) / np.linalg.norm(fom)
+        np.savez(
+            f'datas/ROM/Burgers_NNROM_all_r{self.r}_R{self.R}_mu1{self.mu1_test}_mu2{self.mu2_test}_Nx{256}_dt{0.05}',
+            a_all=a_save, rel_error=rel_error, rel_error_all=rel_error_all)
+
+        print(f'AugROM (w/o NL) rel_error with mu1{self.mu1_test} mu2{self.mu2_test} is {rel_error_all}')
 
 
-        s_all_r = Phi[:,:self.r]@a_all_r
-        s_all_R = Phi[:,:self.R]@a_all_R
+        ##########calculate the closure model error
 
-        times = [6,12,18,24]
-        fig, ax = plt.subplots(figsize=(10, 7))
+        a_save = np.load( f'datas/ROM/Burgers_ROM_all_r{self.R}_mu1{self.mu1_test}_mu2{self.mu2_test}_Nx{self.Nx}_dt{self.dt}.npz')['a_all']
+        a_test1 = self.combine(a_save[:self.r, :],self.t_range,self.mu1_test,self.mu2_test)
 
-        # one color per family
-        c_fom, c_rom1, c_rom2,c_nn = 'cyan', 'red', 'pink','blue'  # pick whatever you like
+        a_test2 = torch.as_tensor(a_save[self.r:, :].T,dtype=torch.float64, device=self.device)
 
-        for i, t in enumerate(times):
-            tt = int(t / self.dt)
-            ax.plot(self.x, fom[:, tt], '-', linewidth=9, color=c_fom,
-                    label='FOM' if i == 0 else '_nolegend_')
-            ax.plot(self.x, s_all_r[:, tt], '-.', linewidth=2, color=c_rom1,
-                    label=f'ROM({self.r})' if i == 0 else '_nolegend_')
-            ax.plot(self.x, s_all_R[:, tt], '-.', linewidth=6, color=c_rom2,
-                    label=f'ROM({self.R})' if i == 0 else '_nolegend_')
-            ax.plot(self.x, s_all_correction[:, tt], '--', linewidth=2, color=c_nn,
-                    label=f'AugROM({self.r},{self.R})' if i == 0 else '_nolegend_')
+        y_pred = self.FNN(a_test1)
 
+        y_pre_np = y_pred.detach().cpu().numpy().squeeze()
+        test_np = a_test2.detach().cpu().numpy().squeeze()
+        diff = y_pre_np - test_np
 
-        ax.set_xlabel("x", fontsize=18)
-        ax.set_ylabel("u", fontsize=18)
-        ax.set_xlim(0,100)
-        ax.set_ylim(0,7)
-        plt.tick_params(axis='both', width=2, labelsize=16)
-        ax.grid(True)
-        ax.legend(fontsize=13,loc='lower left',frameon=0 )
-        plt.show()
+        os.makedirs("datas/NN_error", exist_ok=True)
 
+        RL2_error = np.linalg.norm(diff.T, axis=0) / np.linalg.norm(fom, axis=0)
 
-if __name__ == "__main__":
-    Nx=256
-    dt = 0.05
-    T = 25
-
-    test_params = np.array([
-        (5.073, 0.0254)]
-    )
-
-    r = 10
-    R=100
-    for i, (mu1, mu2) in enumerate(test_params):
-        solver = FNNROMTester(dt=dt, Nx=Nx, mu1_test=mu1, mu2_test=mu2, r=r, R=R)
-        solver.tester()
+        np.savez(f'datas/NN_error/neural_network_error_mu1{self.mu1_test}_mu2{self.mu2_test}_r{self.r}_R{self.R}',
+                 RL2_error=RL2_error)

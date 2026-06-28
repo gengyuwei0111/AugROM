@@ -1,6 +1,5 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from pathlib import Path
 
 
 class BurgersGodunov:
@@ -100,40 +99,3 @@ class BurgersGodunov:
         plt.tight_layout()
         plt.show()
 
-
-if __name__ == "__main__":
-
-    save_dir = Path("datas/FOM")
-    save_dir.mkdir(parents=True, exist_ok=True)
-
-
-    mu1_train = np.round(np.linspace(4.25, 5.5, 9), 3)
-    mu2_train = np.round(np.linspace(0.015, 0.03, 7), 4)
-
-    for i in range(len(mu1_train)):
-        mu1=mu1_train[i]
-        for j in range(len(mu2_train)):
-            mu2 = mu2_train[j]
-            solver = BurgersGodunov(Nx=256, L=100.0, dt=0.05, T=25.0, mu1=mu1, mu2=mu2)
-
-            results = solver.solve()
-            np.savez(save_dir/f'Burgers_FOM_dt{0.05}_Nx{256}_T{25}_mu1{mu1}_mu2_{mu2}.npz', w_all=results)
-            if j == 0:
-                solver.plot(results, times=[6,12,18,24])
-
-    test_params = np.array([
-        (4.312, 0.0165),
-        (4.587, 0.0198),
-        (4.846, 0.0227),
-        (5.073, 0.0254),
-        (5.281, 0.0276),
-        (5.447, 0.0292),
-    ])
-
-
-    for i, (mu1, mu2) in enumerate(test_params):
-        solver = BurgersGodunov(Nx=256, L=100.0, dt=0.05, T=25.0, mu1=mu1, mu2=mu2)
-        results = solver.solve()
-        np.savez(save_dir/f'Burgers_FOM_dt{0.05}_Nx{256}_T{25}_mu1{mu1}_mu2_{mu2}.npz', w_all=results)
-        if i == 0:
-            solver.plot(results, times=[6,12,18,24])
