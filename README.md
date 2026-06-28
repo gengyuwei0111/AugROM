@@ -1,36 +1,89 @@
 # AugROM
-Implementation of the Augmented Reduced-Order Modeling (AugROM) framework.
-# Burgers Example
-## Workflow
 
-The Burgers example should be run in the following order:
+Implementation of the **Augmented Reduced-Order Modeling (AugROM)** framework.
 
-1. **Run the FOM.py**
+Currently, the repository contains examples for:
 
-   * Generate the full-order solution.
+- 1D Burgers equation
+- 2D Transport equation
+- 2D Navier--Stokes equations
+- 2D Cahn--Hilliard equation
 
-2. **Run the ROM.py**
+---
 
-   * Compute the POD basis and save the ROM coefficients used for training.
+# Workflow
 
-3. **Train the closure model with trainer.py**
+Each example follows the same workflow.
 
-   * Pretrained checkpoints are already provided in this repository.
-   * Retraining is **optional**.
-   * If you retrain the closure model, the newly trained checkpoint will be saved with the `_retrain` suffix to avoid overwriting the provided pretrained checkpoint.
+## Step 1. Generate the POD basis and training data
 
-4. **Train the nonlinear model trainer_nonlinear.py**
+Run the corresponding `*_fom_rom.py` script.
 
-   * This step requires the trained closure model.
-   * As above, retrained checkpoints are saved with the `_retrain` suffix.
+| Example | Script |
+|---------|--------|
+| Burgers | `1D_burgers_fom_rom.py` |
+| Transport | `Transport_fom_rom.py` |
+| Navier--Stokes | `NS_fom_rom.py` |
+| Cahn--Hilliard | `CH_fom_rom.py` |
 
-5. **Testing**
+This step will
 
-   * `test.py` evaluates the AugROM with the closure model.
-   * `test_nonlinear.py` evaluates the AugROM with both the closure model and the nonlinear prediction model.
+- generate the full-order simulations,
+- construct the POD basis,
+- generate the reduced snapshots,
+- prepare the training data for AugROM.
+
+---
+
+## Step 2. Train the AugROM neural network
+
+Run the corresponding `*_augrom.py` script.
+
+For example,
+
+| Example | Script |
+|---------|--------|
+| Burgers | `1D_burgers_augrom.py` |
+| Transport | `Transport_augrom.py` |
+| Navier--Stokes | `NS_augrom.py` |
+| Cahn--Hilliard | `CH_augrom.py` |
+
+By default, these scripts load the pretrained checkpoints included in this repository.
+
+The provided checkpoints reproduce the numerical results reported in the paper.
+
+---
+
+## Optional: Retrain the neural network
+
+Retraining is **not required**.
+
+If you wish to train the neural network from scratch or experiment with different hyperparameters, simply set
+
+```python
+retrain = True
+```
+
+in the corresponding `*_augrom.py` script.
+
+New checkpoints will be saved with the `_retrain` suffix, so the provided pretrained checkpoints will not be overwritten.
+
+---
 
 ## Notes
 
-* The provided pretrained checkpoints reproduce the results reported in the paper.
-* Retraining is not required unless you wish to train the models from scratch or experiment with different hyperparameters.
-* Additional examples (e.g., other PDEs) will be added to this repository in future updates.
+- Pretrained checkpoints are included for all examples.
+- Running the `*_augrom.py` scripts directly reproduces the results in the paper.
+- Retraining is optional and intended only for users who wish to customize the models.
+## Requirements
+
+Most examples depend only on standard Python scientific libraries (NumPy, SciPy, PyTorch, Matplotlib, etc.).
+
+The **2D Navier--Stokes** example additionally depends on **NGSolve**, which must be installed before running
+
+- `NS_fom_rom.py`
+- `NS_augrom.py`
+
+Please refer to the official NGSolve installation guide:
+
+https://ngsolve.org/installation.html
