@@ -35,7 +35,7 @@ This step will
 
 ---
 
-## Step 2. Train the AugROM neural network
+## Step 2. Train the AugROM neural network and test the AugROM accuracy
 
 Run the corresponding `*_augrom.py` script.
 
