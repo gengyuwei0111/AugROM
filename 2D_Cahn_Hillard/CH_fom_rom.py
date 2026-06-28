@@ -29,28 +29,24 @@ sol = CH_BDF(dt=dt, Nx=Nx, Ny=Nx, T=T, freq=freq)
 
 
 # Compute the POD basis from the FOM training snapshots.
-# This step can be time-consuming. To skip it, load the precomputed
-# POD basis provided in datas/ROM/CH_R500_basis.npz.
+# This step can be time-consuming.
+snap_all = []
+for i in range(len(bar_train)):
+    u_bar = bar_list[i]
+    u_all = sol.solver(u_bar = u_bar)
+    snap_all.append(u_all)
+    print(f"\nFinish FOM with u_bar: {u_bar}")
+    if i % 10 == 0:
+        sol.plot_snapshots(u_all,times=[0,0.005,0.02,0.05], vmin=-1,vmax=1)
+Uu, S, _ = np.linalg.svd(snap_all, full_matrices=False)
+np.savez(
+    rom_dir / f'CH_ROM_R{500}_basis.npz',
+    basis=Uu[:,:500],
+    eigenvalue=S,
+)
 
-# save_dir = Path("datas/ROM")
-# save_dir.mkdir(parents=True, exist_ok=True)
-# snap_all = []
-# for i in range(len(bar_train)):
-#     u_bar = bar_list[i]
-#     u_all = sol.solver(u_bar = u_bar)
-#     snap_all.append(u_all)
-#     print(f"\nFinish FOM with u_bar: {u_bar}")
-#     if i % 10 == 0:
-#         sol.plot_snapshots(u_all,times=[0,0.005,0.02,0.05], vmin=-1,vmax=1)
-# Uu, S, _ = np.linalg.svd(snap_all, full_matrices=False)
-# np.savez(
-#     save_dir / f'CH_ROM_R{500}_basis.npz',
-#     basis=Uu[:,:500],
-#     eigenvalue=S,
-# )
-
-basis = np.load(f'datas/ROM/CH_R500_basis.npz')['basis']
-singular_value = np.load(f'datas/ROM/CH_R500_basis.npz')['eigenvalue']
+basis = Uu[:,:500]
+singular_value = S
 
 
 ####pick 20 random bar which is outside training set and run fom and ssave the data
