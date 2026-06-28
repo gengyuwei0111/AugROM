@@ -5,6 +5,12 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import os
 
+rom_dir = Path("datas/ROM")
+fom_dir = Path("datas/FOM")
+figure_dir = Path('figures')
+rom_dir.mkdir(parents=True, exist_ok=True)
+fom_dir.mkdir(parents=True, exist_ok=True)
+figure_dir.mkdir(parents=True, exist_ok=True)
 
 dt=0.05
 Nx=256
@@ -14,8 +20,7 @@ Nt =int(T/dt)
 
 #######run the fom on the train set and get the pod basis of the first 200 columns
 
-save_dir = Path("datas/ROM")
-save_dir.mkdir(parents=True, exist_ok=True)
+
 
 
 mu1_train = np.round(np.linspace(4.25, 5.5, 9), 3)
@@ -34,15 +39,14 @@ for i, (mu1, mu2) in enumerate(train_params):
 snap_all = np.hstack(snap_all)
 Uu, S, _ = np.linalg.svd(snap_all, full_matrices=False)
 np.savez(
-    save_dir / f'Burgers_ROM_R{200}_basis.npz',
+    rom_dir / f'Burgers_ROM_R{200}_basis.npz',
     basis=Uu[:,:200],
     singularvalue=S,
 )
 
 
 ######run the fom on the test set
-save_dir = Path("datas/FOM")
-save_dir.mkdir(parents=True, exist_ok=True)
+
 test_params = np.array([
     (4.312, 0.0165),
     (4.587, 0.0198),
@@ -55,7 +59,7 @@ test_params = np.array([
 for i, (mu1, mu2) in enumerate(test_params):
     solver = BurgersGodunov(Nx=256, L=100.0, dt=0.05, T=25.0, mu1=mu1, mu2=mu2)
     results = solver.solve()
-    np.savez(save_dir/f'Burgers_FOM_dt{0.05}_Nx{256}_T{25}_mu1{mu1}_mu2_{mu2}.npz', w_all=results)
+    np.savez(fom_dir/f'Burgers_FOM_dt{0.05}_Nx{256}_T{25}_mu1{mu1}_mu2_{mu2}.npz', w_all=results)
     if i == 0:
         solver.plot(results, times=[6,12,18,24])
 

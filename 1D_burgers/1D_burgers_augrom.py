@@ -5,14 +5,20 @@ from trainer import FNNROM
 from test import FNNROMTester
 from train_nonlinear import FNNROM_Nonlinear
 from test_nonlinear import FNNROM_Nonlinear_tester
+from pathlib import Path
+
+nn_error_dir = Path("datas/NN_error")
+nn_error_dir.mkdir(parents=True, exist_ok=True)
+
+
+
+
 
 r = 10
 R = 80
 Nx=256
 dt = 0.05
 T=25
-
-
 # ==========================================================
 # Train the closure model.
 #
@@ -21,7 +27,7 @@ T=25
 # the "retrain" suffix, leaving the provided checkpoints
 # unchanged.
 # ==========================================================
-retrain = True
+retrain = False
 
 
 
