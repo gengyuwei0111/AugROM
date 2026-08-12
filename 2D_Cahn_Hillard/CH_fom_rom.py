@@ -38,7 +38,10 @@ for i in range(len(bar_train)):
     print(f"\nFinish FOM with u_bar: {u_bar}")
     if i % 10 == 0:
         sol.plot_snapshots(u_all,times=[0,0.005,0.02,0.05], vmin=-1,vmax=1)
-Uu, S, _ = np.linalg.svd(snap_all, full_matrices=False)
+        
+snap = np.hstack(snap_all)
+
+Uu, S, _ = np.linalg.svd(snap, full_matrices=False)
 np.savez(
     rom_dir / f'CH_ROM_R{500}_basis.npz',
     basis=Uu[:,:500],
