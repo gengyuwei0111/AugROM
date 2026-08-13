@@ -51,6 +51,23 @@ np.savez(
 basis = Uu[:,:500]
 singular_value = S
 
+# POD modes are unique only up to sign.
+# Align the recomputed POD basis with the sign convention used
+# by the pretrained neural-network checkpoint.
+idx = np.argmax(np.abs(basis), axis=0)
+new_signs = np.sign(
+    basis[idx, np.arange(500)]
+)
+target_signs = np.load(
+    'CH_R500_basis_signs.npy'
+)
+
+flip = target_signs * new_signs
+basis = basis * flip[None, :]
+
+
+
+
 
 ####pick 20 random bar which is outside training set and run fom and ssave the data
 rng = np.random.default_rng(1)
