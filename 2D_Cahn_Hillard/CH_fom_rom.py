@@ -13,6 +13,9 @@ figure_dir.mkdir(parents=True, exist_ok=True)
 
 
 
+
+
+
 dt = 1e-5
 Nx = 128
 T = 0.02
@@ -37,35 +40,31 @@ for i in range(len(bar_train)):
     snap_all.append(u_all)
     print(f"\nFinish FOM with u_bar: {u_bar}")
     if i % 10 == 0:
-        sol.plot_snapshots(u_all,times=[0,0.005,0.02,0.05], vmin=-1,vmax=1)
-        
+        sol.plot_snapshots(u_all,times=[0,0.005,0.01,0.02], vmin=-1,vmax=1)
+
+
+
 snap = np.hstack(snap_all)
 
 Uu, S, _ = np.linalg.svd(snap, full_matrices=False)
-np.savez(
-    rom_dir / f'CH_ROM_R{500}_basis.npz',
-    basis=Uu[:,:500],
-    eigenvalue=S,
-)
 
-basis = Uu[:,:500]
+basis = Uu[:, :500]
 singular_value = S
-
 # POD modes are unique only up to sign.
 # Align the recomputed POD basis with the sign convention used
 # by the pretrained neural-network checkpoint.
 idx = np.argmax(np.abs(basis), axis=0)
-new_signs = np.sign(
-    basis[idx, np.arange(500)]
-)
-target_signs = np.load(
-    'CH_R500_basis_signs.npy'
-)
+new_signs = np.sign(basis[idx, np.arange(500)])
+target_signs = np.load('CH_R500_basis_signs.npy')
 
 flip = target_signs * new_signs
 basis = basis * flip[None, :]
 
-
+np.savez(
+    rom_dir / 'CH_R500_basis.npz',
+    basis=basis,
+    eigenvalue=S,
+)
 
 
 
