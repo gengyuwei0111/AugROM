@@ -165,7 +165,7 @@ class FNNROM_Nonlinear():
 
         opt = torch.optim.AdamW(self.FNN_nonlinear.parameters(), lr=1e-3, weight_decay=1e-6)
         sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, mode='min', factor=0.8,
-                                                           patience=50, min_lr=1e-6, verbose=False)
+                                                           patience=50, min_lr=1e-6)
         criterion = nn.MSELoss()
         best_loss = 1e10
         tt = time.time()
