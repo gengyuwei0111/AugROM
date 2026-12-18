@@ -35,12 +35,12 @@ class CH_BDF:
         ### Laplace operator
         self.L = self.Operator()
 
-        In = np.eye(self.Nx*self.Ny)
-        ###BDF offline operator
-        BDF1_ope = In + self.dt * self.epsilon ** 2 *self.L@self.L - self.dt * self.k * self.L
-        BDF2_ope = 3 * In + 2 * self.dt * self.epsilon ** 2 * self.L@self.L - 2 * self.dt * self.k * self.L
-        self.lu1, self.piv1 = lu_factor(BDF1_ope)
-        self.lu2, self.piv2 = lu_factor(BDF2_ope)
+        In = eye(self.Nx * self.Ny, format='csc')
+        L2 = (self.L @ self.L).tocsc()
+        BDF1_ope = (In + self.dt * self.epsilon ** 2 * L2 - self.dt * self.k * self.L).tocsc()
+        BDF2_ope = (3 * In + 2 * self.dt * self.epsilon ** 2 * L2 - 2 * self.dt * self.k * self.L).tocsc()
+        self.lu1 = splu(BDF1_ope)
+        self.lu2 = splu(BDF2_ope)
 
     def f(self, u):
         return (u ** 2 - 1) * u
@@ -55,7 +55,7 @@ class CH_BDF:
         diagonals = [[1] * (self.Nx - 1), [-2] * self.Nx, [1] * (self.Nx - 1)]
         offsets = [-1, 0, 1]  # Positions of the diagonals
         # Create the tridiagonal matrix
-        A = diags(diagonals, offsets, shape=(self.Nx, self.Ny), format='lil')
+        A = diags(diagonals, offsets, shape=(self.Nx, self.Ny), format='lil',dtype=np.float64)
         # Add the corner elements
         A[0, self.Nx - 1] = 1  # Top right corner
         A[self.Nx - 1, 0] = 1
@@ -73,15 +73,12 @@ class CH_BDF:
 
     def BDF1(self, a_n):
         rhs = a_n - self.dt * self.k * self.L @ a_n + self.dt * self.L @ self.f(a_n)
-        u_next = lu_solve((self.lu1, self.piv1), rhs)
-        return u_next
+        return self.lu1.solve(rhs)
 
     def BDF2(self, a_pre, a_n):
-
         rhs = (4 * a_n - a_pre + 2 * self.dt * self.k * self.L @ (-2 * a_n + a_pre) +
                2 * self.dt * self.L @ (2 * self.f(a_n) - self.f(a_pre)))
-        u_next = lu_solve((self.lu2, self.piv2), rhs)
-        return u_next
+        return self.lu2.solve(rhs)
 
     def solver(self, u_bar):
         """
