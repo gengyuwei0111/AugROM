@@ -47,6 +47,7 @@ class FNNROM_test():
         self.PhirR = self.Phi[:, self.r:]
         ### Laplace operator
         self.L = self.Operator()
+        self.Lr = self.Phir.T @ self.L
 
         self.lap_r = self.Phir.T @ self.L @self.Phir
         self.bilap_r = self.Phir.T @ (self.L @ self.L) @ self.Phir
@@ -147,28 +148,35 @@ class FNNROM_test():
         Diff_y = kron(Ly, Ix, format='csc')
 
         return Diff_x + Diff_y
-    def BDF1(self, a_n,a_nR):
+
+    def BDF1(self, a_n, a_nR):
         a_nrR = a_nR[self.r:]
 
-        rhs = (a_n - self.dt * self.k * self.lap_R @ a_nR + self.dt * self.Phir.T @ self.L @ self.f(self.Phi @ a_nR)
-               -self.dt * self.epsilon ** 2 * self.bilap_rR@(a_nrR)+ self.dt * self.k * self.lap_rR@a_nrR)
-        u_next = lu_solve((self.lu1, self.piv1), rhs)
+        f_n = self.f(self.Phi @ a_nR)
+        self.f_prev = f_n  # reused as the previous-step term in the first BDF2 step
 
-        return u_next
+        rhs = (a_n - self.dt * self.k * self.lap_R @ a_nR + self.dt * self.Lr @ f_n
+               - self.dt * self.epsilon ** 2 * self.bilap_rR @ a_nrR
+               + self.dt * self.k * self.lap_rR @ a_nrR)
+        return lu_solve((self.lu1, self.piv1), rhs)
 
-    def BDF2(self, a_pre, a_n,a_preR,a_nR,t):
+    def BDF2(self, a_pre, a_n, a_preR, a_nR, t):
         an_rR = (2 * a_nR - a_preR)[self.r:]
-        rhs = (4 * a_n - a_pre + 2 * self.dt * self.k * self.lap_R @ (-2 * a_nR + a_preR)
-               +2 * self.dt * self.Phir.T @ self.L @ (2 * self.f(self.Phi @ a_nR) - self.f(self.Phi @ a_preR))
-               -2 * self.dt * self.epsilon ** 2 * self.bilap_rR@an_rR + 2 * self.dt * self.k * self.lap_rR@an_rR )
 
-        u_next = lu_solve((self.lu2, self.piv2), rhs)
-        return u_next
+        f_n = self.f(self.Phi @ a_nR)
+        f_pre = self.f_prev  # computed in the previous step
+        self.f_prev = f_n
+
+        rhs = (4 * a_n - a_pre + 2 * self.dt * self.k * self.lap_R @ (-2 * a_nR + a_preR)
+               + 2 * self.dt * self.Lr @ (2 * f_n - f_pre)
+               - 2 * self.dt * self.epsilon ** 2 * self.bilap_rR @ an_rR
+               + 2 * self.dt * self.k * self.lap_rR @ an_rR)
+        return lu_solve((self.lu2, self.piv2), rhs)
 
     def tester(self):
 
         self.FNN.eval()
-        best_model = torch.load(f'checkpoints/{self.model_name}/checkpoint.pth.tar')
+        best_model = torch.load(f'checkpoints/{self.model_name}/checkpoint.pth.tar', map_location=self.device)
         self.FNN.load_state_dict(best_model['state_dict'])
         self.FNN = self.FNN.to(self.device).to(torch.float64)
 
