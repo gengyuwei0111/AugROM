@@ -117,47 +117,44 @@ class FNNROM_test_nonlinear():
 
         return Diff_x + Diff_y
 
-    def BDF1(self, a_n, a_nR,W_closure, b_closure, acts_closure):
+    def BDF1(self, a_n, a_nR, W_closure, b_closure, acts_closure):
         a_nrR = a_nR[self.r:]
 
         aa = np.hstack((a_nR, 0, self.ubar_test))
         aa_nonlinear = fnn_forward_numpy(aa, W_closure, b_closure, acts_closure)
+        self.nl_prev = aa_nonlinear  # reused as the previous-step term in the first BDF2 step
 
         rhs = (a_n
                - self.dt * self.k * self.lap_R @ a_nR
-               +  aa_nonlinear
-               - self.dt * self.epsilon ** 2 * self.bilap_rR @ (a_nrR) + self.dt * self.k * self.lap_rR @ a_nrR)
+               + aa_nonlinear
+               - self.dt * self.epsilon ** 2 * self.bilap_rR @ a_nrR
+               + self.dt * self.k * self.lap_rR @ a_nrR)
+        return lu_solve((self.lu1, self.piv1), rhs)
 
-        u_next = lu_solve((self.lu1, self.piv1), rhs)
-        return u_next
-
-    def BDF2(self, a_pre, a_n, a_preR, a_nR, t,W_closure, b_closure, acts_closure):
+    def BDF2(self, a_pre, a_n, a_preR, a_nR, t, W_closure, b_closure, acts_closure):
         an_rR = (2 * a_nR - a_preR)[self.r:]
 
-
-        aa_pre = np.hstack((a_preR, t-2*self.dt, self.ubar_test))
-        aa_pre_nonlinear = fnn_forward_numpy(aa_pre, W_closure, b_closure, acts_closure)
-
-        aa = np.hstack((a_nR, t-self.dt, self.ubar_test))
+        aa_pre_nonlinear = self.nl_prev  # computed in the previous step
+        aa = np.hstack((a_nR, t - self.dt, self.ubar_test))
         aa_nonlinear = fnn_forward_numpy(aa, W_closure, b_closure, acts_closure)
+        self.nl_prev = aa_nonlinear
 
         rhs = (4 * a_n - a_pre
                - 2 * self.dt * self.k * self.lap_R @ (2 * a_nR - a_preR)
-                + 2 * (2 * aa_nonlinear - aa_pre_nonlinear )
-               -2 * self.dt * self.epsilon ** 2 * self.bilap_rR@an_rR + 2 * self.dt * self.k * self.lap_rR@an_rR )
-
-        u_next = lu_solve((self.lu2, self.piv2), rhs)
-        return u_next
+               + 2 * (2 * aa_nonlinear - aa_pre_nonlinear)
+               - 2 * self.dt * self.epsilon ** 2 * self.bilap_rR @ an_rR
+               + 2 * self.dt * self.k * self.lap_rR @ an_rR)
+        return lu_solve((self.lu2, self.piv2), rhs)
 
     def tester(self):
 
         self.FNN.eval()
-        best_model = torch.load(f'checkpoints/{self.model_name}/checkpoint.pth.tar')
+        best_model = torch.load(f'checkpoints/{self.model_name}/checkpoint.pth.tar', map_location=self.device)
         self.FNN.load_state_dict(best_model['state_dict'])
         self.FNN = self.FNN.to(self.device).to(torch.float64)
 
         self.FNN_nonlinear.eval()
-        best_model = torch.load(f'checkpoints/{self.model_name_nonlinear}/checkpoint.pth.tar')
+        best_model = torch.load(f'checkpoints/{self.model_name_nonlinear}/checkpoint.pth.tar', map_location=self.device)
         self.FNN_nonlinear.load_state_dict(best_model['state_dict'])
         self.FNN_nonlinear = self.FNN_nonlinear.to(self.device).to(torch.float64)
 
