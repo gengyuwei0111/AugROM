@@ -90,7 +90,7 @@ class FNNROM_tester():
     def tester(self):
 
         self.FNN.eval()
-        best_model = torch.load(f'checkpoints/{self.model_name}/checkpoint.pth.tar')
+        best_model = torch.load(f'checkpoints/{self.model_name}/checkpoint.pth.tar', map_location=self.device)
         self.FNN.load_state_dict(best_model['state_dict'])
         self.FNN = self.FNN.to(self.device).to(torch.float64)
 
