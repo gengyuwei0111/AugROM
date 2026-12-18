@@ -35,7 +35,7 @@ class CH_BDF_ROM:
 
         ### Laplace operator
         self.L = self.Operator()
-
+        self.Lr =  self.phi.T @ self.L
         self.lap_r = self.phi.T @ self.L @ self.phi
         self.bilap_r = self.phi.T @ (self.L @ self.L) @ self.phi
 
@@ -106,14 +106,14 @@ class CH_BDF_ROM:
 
     def BDF1 (self,a_n):
 
-        rhs = a_n - self.dt * self.k * self.lap_r @ a_n + self.dt * self.phi.T @ self.L @ self.f(self.phi @ a_n)
+        rhs = a_n - self.dt * self.k * self.lap_r @ a_n + self.dt * self.Lr @ self.f(self.phi @ a_n)
         u_next = lu_solve((self.lu1, self.piv1), rhs)
         return u_next
 
     def BDF2(self,a_pre,a_n):
 
         rhs = (4 * a_n - a_pre + 2 * self.dt * self.k * self.lap_r @ (-2 * a_n + a_pre) +
-               2 * self.dt * self.phi.T @ self.L @ (2 * self.f(self.phi @ a_n) - self.f(self.phi @ a_pre)))
+               2 * self.dt *self.Lr @ (2 * self.f(self.phi @ a_n) - self.f(self.phi @ a_pre)))
 
         u_next = lu_solve((self.lu2, self.piv2), rhs)
         return u_next
